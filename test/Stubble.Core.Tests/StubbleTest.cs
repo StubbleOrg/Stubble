@@ -501,6 +501,27 @@ namespace Stubble.Core.Tests
         }
 
         [Fact]
+        public void It_Should_Use_Correct_Delimiters_In_Lambda_When_Delimiters_Change_After_Section()
+        {
+            // When delimiters change AFTER a lambda section closes, SectionToken.Tags
+            // is incorrectly set to the final processor.CurrentTags (the post-change
+            // delimiters) rather than the tags that were active when the section closed.
+            // This causes the render callback to parse the section body with wrong delimiters.
+            var stubble = new StubbleBuilder().Build();
+
+            var obj = new
+            {
+                value = "World",
+                test = new Func<string, Func<string, string>, object>((template, render) => render(template))
+            };
+
+            // Delimiters change to <% %>, lambda section uses <% %>, then delimiters revert to {{ }}.
+            // The lambda body "<% value %>" should be parsed with <% %> delimiters.
+            var result = stubble.Render("{{=<% %>=}}<%#test%><% value %><%/test%><%={{ }}=%>{{value}}", obj);
+            Assert.Equal("WorldWorld", result);
+        }
+
+        [Fact]
         public void It_Should_Throw_When_Ambiguous_Match()
         {
             var stubble = new StubbleBuilder()
