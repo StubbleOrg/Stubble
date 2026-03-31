@@ -328,5 +328,59 @@ namespace Stubble.Core.Tests.Renderers.StringRenderer
             var myStr = sr.ReadToEnd();
             Assert.Equal(result, myStr);
         }
+
+        [Fact]
+        public void It_Can_Render_ThreeArgLambda_InsideBooleanSection_WithNearestObjectView()
+        {
+            var stubble = new Stubble.Core.Builders.StubbleBuilder().Build();
+
+            dynamic capturedView = null;
+            var data = new Dictionary<string, object>
+            {
+                { "showSection", true },
+                { "greeting", "Hello" },
+                {
+                    "myLambda",
+                    new Func<dynamic, string, Func<string, string>, object>((ctx, tmpl, render) =>
+                    {
+                        capturedView = ctx;
+                        return render(tmpl);
+                    })
+                }
+            };
+
+            var templateStr = "{{#showSection}}{{#myLambda}}{{greeting}}{{/myLambda}}{{/showSection}}";
+            var result = stubble.Render(templateStr, data);
+
+            Assert.Equal("Hello", result);
+            // The lambda should receive the root data dictionary (nearest object view),
+            // not the boolean value 'true' from the showSection context.
+            Assert.IsAssignableFrom<IDictionary<string, object>>(capturedView);
+        }
+
+        [Fact]
+        public void It_Can_Render_ThreeArgLambda_InsideBooleanSection_DotResolvesToBool()
+        {
+            var stubble = new Stubble.Core.Builders.StubbleBuilder().Build();
+
+            var data = new Dictionary<string, object>
+            {
+                { "showSection", true },
+                {
+                    "myLambda",
+                    new Func<dynamic, string, Func<string, string>, object>((ctx, tmpl, render) =>
+                    {
+                        return render(tmpl);
+                    })
+                }
+            };
+
+            // {{.}} inside a boolean section should still resolve to "True",
+            // even though FindNearestObjectView passes the parent dict to the lambda.
+            var templateStr = "{{#showSection}}{{#myLambda}}{{.}}{{/myLambda}}{{/showSection}}";
+            var result = stubble.Render(templateStr, data);
+
+            Assert.Equal("True", result);
+        }
     }
 }
