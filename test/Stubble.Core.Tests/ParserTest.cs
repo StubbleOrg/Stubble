@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Stubble.Core.Exceptions;
 using Stubble.Core.Imported;
 using Stubble.Core.Parser;
@@ -549,6 +550,20 @@ namespace Stubble.Core.Tests
         {
             var ex = Assert.Throws<StubbleException>(() => { MustacheParser.Parse("My Name is {{Name"); });
             Assert.Equal("Unclosed Tag at 17", ex.Message);
+        }
+
+        [Theory]
+        [InlineData("{{=x", 0)]
+        [InlineData("Run {{=SUM(A1)}}", 4)]
+        [InlineData("{{=<%%>=}}", 0)]
+        [InlineData("{{=<% %>", 0)]
+        public async Task It_Knows_When_There_Is_An_Unclosed_Delimiter_Tag(string template, int position)
+        {
+            // An unclosed delimiter tag used to make the parser loop forever, so a timeout turns a hang into a failure.
+            var parse = Task.Run(() => MustacheParser.Parse(template));
+            Assert.Same(parse, await Task.WhenAny(parse, Task.Delay(TimeSpan.FromSeconds(10))));
+            var ex = await Assert.ThrowsAsync<StubbleException>(() => parse);
+            Assert.Equal($"Unclosed Delimiter Tag at {position}", ex.Message);
         }
 
         [Fact]

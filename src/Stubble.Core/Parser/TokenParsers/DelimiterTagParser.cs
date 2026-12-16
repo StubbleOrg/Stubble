@@ -3,6 +3,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 // </copyright>
 
+using Stubble.Core.Exceptions;
 using Stubble.Core.Imported;
 using Stubble.Core.Tokens;
 
@@ -45,7 +46,7 @@ namespace Stubble.Core.Parser.TokenParsers
                 var startIndex = slice.Start;
 
                 // Take Characters that aren't whitespace
-                while (!slice.CurrentChar.IsWhitespace())
+                while (!slice.IsEmpty && !slice.CurrentChar.IsWhitespace())
                 {
                     slice.NextChar();
                 }
@@ -65,6 +66,11 @@ namespace Stubble.Core.Parser.TokenParsers
                 while (!slice.IsEmpty && !slice.Match(closingTag))
                 {
                     slice.NextChar();
+                }
+
+                if (slice.IsEmpty)
+                {
+                    throw new StubbleException($"Unclosed Delimiter Tag at {tagStart.ToString()}");
                 }
 
                 var endTag = new StringSlice(slice.Text, endTagStartIndex, slice.Start - 1);
